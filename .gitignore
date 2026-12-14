@@ -1,0 +1,10 @@
+bin/
+build/
+logs/
+results/
+*.aux
+*.log
+*.vtk
+*.exe
+__pycache__/
+*.pyc

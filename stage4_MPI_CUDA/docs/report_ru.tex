@@ -1,0 +1,144 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage[russian]{babel}
+\usepackage{indentfirst}
+\setmainfont{Times New Roman}
+\setmonofont{Consolas}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.4em,itemsep=0.15em}
+\captionsetup{font=small,labelfont=bf,labelsep=colon,justification=centering}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0.1em}
+\setlength{\intextsep}{6pt plus 2pt minus 1pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\emergencystretch}{3em}
+\tolerance=3000
+\pagestyle{plain}
+\renewcommand{\arraystretch}{1.0}
+\newcommand{\codeind}[1]{\hspace*{\dimexpr#1\fontdimen2\font\relax}}
+\begin{document}
+Суперкомпьютерное моделирование и технологии, 2026 г.\\Студент: Лю Чжичэнь, группа 601. Вариант 16. Итоговый отчёт (этапы 1–4).
+\section*{1 Постановка задачи и метод}
+В области
+\begin{equation*}
+D=\{(x,y): x^2+y^2<2,\ |y|<1\}
+\end{equation*}
+решается уравнение Пуассона
+\begin{equation*}
+-\Delta u=1,\quad (x,y)\in D;\qquad u(x,y)=\sin(x+y),\quad (x,y)\in\gamma=\partial D .
+\end{equation*}
+Область вложена в прямоугольник $\Pi=[-\sqrt2,\sqrt2]\times[-1,1]$; используется метод фиктивных областей с $\varepsilon=h^2$, $h=\max(h_1,h_2)$, $h_1=(B_1-A_1)/M$, $h_2=(B_2-A_2)/N$. Пятиточечная схема на равномерной сетке $M\times N$ имеет вид
+\begin{equation*}
+A u_{ij}=\frac{2u_{ij}-u_{i-1,j}-u_{i+1,j}}{h_1^2}
++\frac{2u_{ij}-u_{i,j-1}-u_{i,j+1}}{h_2^2}+q_{ij}u_{ij},
+\end{equation*}
+где $q_{ij}$ вычисляется по доле площади ячейки внутри $D$ (подвыборка $32\times32$), а на $\Gamma$ задано $u=\sin(x+y)$. Получается симметричная положительно определённая система; она решается методом сопряжённых градиентов с диагональным предобуславливанием по критерию
+\begin{equation*}
+\|w^{(k+1)}-w^{(k)}\|_E=|\alpha_k|\sqrt{(p^{(k)},p^{(k)})_E}<10^{-8},
+\end{equation*}
+не более 50 000 итераций. Во всех этапах использовано одно и то же $\varepsilon=h^2$.
+\section*{2 Этапы 1–3}
+\textbf{Этап 1 (OpenMP).} Параллелизованы циклы оператора $A$, предобуславливателя и скалярного произведения; число нитей задаётся аргументом программы. \textbf{Этап 2 (MPI).} Сетка разбита на $p_x\times p_y$ блоков с halo-слоями; за итерацию выполняются обмены гранями и два \texttt{MPI\_Allreduce}. \textbf{Этап 3 (MPI+OpenMP).} MPI-процессы работают с OpenMP-нитями внутри блока; критично отключение привязки нитей: установлено \texttt{OMP\_PROC\_BIND=false}.
+\setcounter{table}{0}
+\begin{table}[H]
+\centering
+\caption{Лучшие результаты этапов 1–3. $T$ — время итераций CG; $S=T_{seq}/T$; $T_{seq}=14{,}0780$ с для $400\times600$ и $81{,}0989$ с для $800\times1200$.}
+\begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llllrr}
+\toprule
+Этап & Реализация & Сетка & Конфигурация & $T$, с & $S$ \\
+\midrule
+1 & OpenMP & $400\times600$ & 16 нитей & 1,5461 & 9,105 \\
+1 & OpenMP & $800\times1200$ & 32 нити & 10,1159 & 8,017 \\
+2 & MPI & $400\times600$ & 16 процессов & 1,5957 & 8,822 \\
+2 & MPI & $800\times1200$ & 32 процесса & 5,6585 & 14,332 \\
+3 & MPI+OpenMP & $400\times600$ & $p=2$, $t=4$ & 4,8491 & 2,903 \\
+3 & MPI+OpenMP & $800\times1200$ & $p=4$, $t=2$ & 17,3204 & 4,682 \\
+\bottomrule
+\end{tabular}
+\endgroup
+\end{table}
+Полные таблицы этапов 1–3 приведены в ранее сданных отчётах; здесь для компактности оставлены лучшие точки каждой серии.
+\section*{3 Реализация MPI + CUDA}
+Сетка разбивается MPI так же, как на этапе 3: каждый процесс владеет блоком с одним слоем halo. Каждый MPI-процесс использует одну GPU (\texttt{cudaSetDevice(rank \% ndev)}); поддерживаются 1 и 2 GPU и любое число процессов. Для конфигурации 2 GPU использованы два MPI-процесса и две Tesla P100.
+На GPU размещены массивы $Q$, $F$, $v_0$, диагональ предобуславливателя и векторы CG. Ядра:
+\begin{itemize}
+  \item \texttt{k\_apply\_A} — пятиточечный оператор с $q_{ij}u_{ij}$;
+  \item \texttt{k\_precond\_zr\_partial} — $z=r/\mathrm{diag}(A)$ и частичное скалярное произведение $(z,r)$;
+  \item \texttt{k\_dot2\_partial} — два скалярных произведения $(Au,p)$ и $(p,p)$;
+  \item \texttt{k\_update\_wr}, \texttt{k\_restore\_boundary}, \texttt{k\_update\_p} — обновления $w,r,p$ и границы;
+  \item \texttt{k\_sum\_final1}, \texttt{k\_sum\_final2} — второй уровень редукции.
+\end{itemize}
+Редукции не используют разделяемую память: внутри блока применяются warp-shuffle (\texttt{\_\_shfl\_down}), затем отдельное ядро суммирует частичные суммы. Запрещённые cuBLAS/cuSPARSE не используются. Обмен halo выполняется копированием граней (\texttt{cudaMemcpy2D} для x-граней, \texttt{cudaMemcpy} для y-граней) и \texttt{MPI\_Sendrecv}; за итерацию выполняются два \texttt{MPI\_Allreduce}. Параметр \texttt{ε=h²}, критерий остановки и число итераций соответствуют этапам 1–3.
+Makefile содержит обязательные переменные \texttt{ARCH=sm\_60} и \texttt{HOST\_COMP=mpicc}; компиляция CUDA выполняется как \texttt{nvcc -arch=sm\_60 -ccbin mpicc}, сборка — \texttt{make}. Для одной GPU корректен запуск \texttt{poisson\_cuda 2048 2048 1e-8 /dev/null}, для двух — \texttt{mpirun -np 2 ./bin/poisson\_cuda 2048 2048 1e-8 /dev/null} (на Polus через \texttt{mpisubmit.pl -p 2 -t 1 -g 2}).
+\section*{4 Корректность}
+На сетке $80\times80$ решения MPI+CUDA с $p=1$ и $p=2$ сравнивались с последовательным по VTK: максимальное отклонение $2{,}6\cdot10^{-8}$, относительная $L_2$-ошибка $1{,}15\cdot10^{-8}$; число итераций 462 против 472 у последовательной. На сетке $800\times1200$ для $p=1$ и $p=2$ получены максимальные отклонения $1{,}0\cdot10^{-7}$ и $6{,}8\cdot10^{-8}$, относительные $L_2$-ошибки $4{,}19\cdot10^{-8}$ и $3{,}80\cdot10^{-8}$; итераций 4592 и 4585. Расхождение с последовательным решением не превышает ошибки остановки CG ($10^{-8}$–$10^{-7}$) и не нарушает решение.
+\section*{5 Результаты на Polus}
+\setcounter{table}{1}
+\begin{table}[H]
+\centering
+\caption{Этап 4, сетка $2048\times2048$, $\varepsilon=h^2$, Polus. $T_{build}$ — сборка сетки и коэффициентов на CPU; $T_{solve}$ — итерации CG; $T_{total}$ — полное время; $S_{total}=T_{seq}/T_{total}$, $S_{solve}=T_{seq,solve}/T_{solve}$.}
+\begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrrrrr}
+\toprule
+Программа & Ресурсы & Итераций & $T_{build}$, с & $T_{solve}$, с & $T_{total}$, с & $S_{total}$ & $S_{solve}$ \\
+\midrule
+Последовательная & 1 ядро & 7501 & 17,1267 & 1039,1378 & 1056,2646 & 1,000 & 1,000 \\
+MPI, этап 2 & 20 процессов & 7490 & 1,2067 & 55,7048 & 56,9115 & 18,560 & 18,654 \\
+CUDA, этап 4 & 1 GPU & 7585 & 14,1893 & 14,6448 & 29,0217 & 36,396 & 70,956 \\
+CUDA, этап 4 & 2 GPU & 7553 & 7,1027 & 8,3480 & 15,6094 & 67,669 & 124,478 \\
+\bottomrule
+\end{tabular}
+\endgroup
+\end{table}
+Для справки: гибридный MPI+OpenMP-запуск этапа 3 в режиме $20\times1$ на этой же сетке занял 25,73 с ($S_{total}=41,05$); он не включён в зачётную таблицу, так как в качестве CPU-базы выбран разрешённый заданием запуск 20 MPI-процессов.
+GPU-2 ускоряет расчёт относительно последовательной программы в 67,7 раза по полному времени и в 124,5 раза по времени итераций; GPU-1 — в 36,4 и 71,0 раза. По полному времени два GPU быстрее 20 MPI-процессов в 3,65 раза; один GPU — в 1,96 раза. Две GPU дают ускорение итераций в 1,75 раза относительно одной; эффективность масштабирования $S(2\,\text{GPU})/(2S(1\,\text{GPU}))=0{,}93$. Для MPI-20 эффективность $E=S_{total}/20=0{,}93$.
+\setcounter{table}{2}
+\begin{table}[H]
+\centering
+\caption{Разложение времени CUDA по данным профилирующего запуска с \texttt{CUDA\_PROFILE=1} (дополнительные синхронизации; поэтому $T_{solve}$ здесь немного больше, чем в Таблице 2). $T_{build}$ и $T_{total}$ — из обычного запуска.}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xrr}
+\toprule
+Компонент & 1 GPU & 2 GPU \\
+\midrule
+Сборка сетки и коэффициентов на CPU, $T_{build}$ & 14,1887 & 7,1138 \\
+Инициализация GPU & 0,1757 & 0,1532 \\
+Копирование H2D ($Q,F,v_0,\mathrm{diag}$) & 0,0482 & 0,0319 \\
+Ядро \texttt{apply\_A} & 1,6492 & 0,8890 \\
+Скалярные произведения $(Au,p)$, $(p,p)$ & 5,3412 & 2,6957 \\
+Обновление $w,r$ и границы & 2,9317 & 1,5093 \\
+Предобуславливатель $z$ и $(z,r)$ & 3,3918 & 1,6999 \\
+Обновление $p$ & 1,4946 & 0,8042 \\
+Halo и копирование граней & 0,0000 & 0,3375 \\
+\texttt{MPI\_Allreduce} & 0,0015 & 0,0673 \\
+Копирование D2H (скаляры и итоговое $w$) & 0,2758 & 0,2722 \\
+$T_{solve}$ профилирующего запуска & 15,2991 & 8,5552 \\
+Финализация & 0,0159 & 0,0083 \\
+$T_{total}$ обычного запуска & 29,0217 & 15,6094 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\setcounter{figure}{0}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{fig/stage4_speedup.png}
+\caption{Ускорение и эффективность на $2048\times2048$ по полному времени. Слева $S=T_{seq}/T_{total}$; справа $E_{MPI}=S_{MPI}/20$ и эффективность масштабирования GPU $E_{GPU}=S(2\,\text{GPU})/(2S(1\,\text{GPU}))$.}
+\end{figure}
+Основную часть времени CUDA занимают ядра: 14,81 с из 15,30 с для одной GPU и 7,60 с из 8,56 с для двух. Halo и MPI-обмены при двух GPU дают менее 5\% времени решения; копирования H2D/D2H и инициализация малы. Заметная доля полного времени — сборка коэффициентов на CPU (14,19 с и 7,10 с): её можно уменьшить переносом вычисления $Q,F,\mathrm{diag}$ на GPU, но в данной работе она оставлена на CPU, как в этапах 1–3.
+\section*{6 Выводы}
+\begin{enumerate}
+  \item Реализована MPI+CUDA-версия задачи Пуассона с той же декомпозицией и тем же критерием CG, что и на этапах 1–3. Решения на сетках $80\times80$ и $800\times1200$ совпадают с последовательными в пределах ошибки остановки.
+  \item На сетке $2048\times2048$ два GPU дают $S_{total}=67{,}7$ и $S_{solve}=124{,}5$ относительно последовательной программы; один GPU — 36,4 и 71,0. Это быстрее 20 MPI-процессов (18,6 по полному времени) и гибридного режима $20\times1$ (41,1).
+  \item Масштабирование с одной GPU на две составляет 1,86 раза по полному времени при эффективности 0,93; накладные расходы на halo и MPI при двух GPU малы. Основное ограничение — сборка коэффициентов на CPU и память/ядра GPU.
+  \item Требования к сборке выполнены: Makefile использует \texttt{ARCH=sm\_60} и \texttt{HOST\_COMP=mpicc}; cuBLAS/cuSPARSE и разделяемая память для редукций не используются; MPI+CUDA поддерживает 1 и 2 GPU.
+\end{enumerate}
+Исходный код этапов 1–4, Makefile, скрипты сборки и этот отчёт:\\https://github.com/duyvanvu491-tech/poisson-v16-supercomputer
+\end{document}
