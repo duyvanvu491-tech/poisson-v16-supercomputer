@@ -4,11 +4,16 @@
 #include "problem.h"
 #include "timing.h"
 
+#include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define LIDX(mg, i, j) ((i) + (mg)->nx * (j))
+
+static double ph_init = 0.0;
+static double ph_halo = 0.0;
+static double ph_comm = 0.0;
 
 /* Tags of the four face exchanges. */
 #define TAG_X 10
@@ -363,12 +368,14 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
     double *p = NULL;
     double *Au = NULL;
     double rz_old;
-    double t0;
+    double t0, tp, t_start;
 
     if (!stats) {
         return -1;
     }
     memset(stats, 0, sizeof(*stats));
+    t_start = timing_wtime();
+    ph_init = ph_halo = ph_comm = 0.0;
 
     B = (double *)calloc((size_t)mg->n_local, sizeof(double));
     r = (double *)calloc((size_t)mg->n_local, sizeof(double));
@@ -414,6 +421,7 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
     rz_old = dot_E_local(mg, z, r);
     /* Time only the CG iterations; the initial residual is setup. */
     t0 = timing_wtime();
+    ph_init = t0 - t_start;
 
     /*
      * One CG iteration needs two global scalar products; the increments of the
@@ -487,7 +495,9 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
                 {
                     ap = 0.0;
                     pp = 0.0;
+                    tp = timing_wtime();
                     exchange_halo(mg, p);
+                    ph_halo += timing_wtime() - tp;
                 }
 #ifdef _OPENMP
 #pragma omp barrier
@@ -533,7 +543,9 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
 
                     local[0] = ap;
                     local[1] = pp;
+                    tp = timing_wtime();
                     MPI_Allreduce(local, global, 2, MPI_DOUBLE, MPI_SUM, mg->cart);
+                    ph_comm += timing_wtime() - tp;
 
                     if (fabs(cell_area * global[0]) < 1e-30) {
                         stop = 1;
@@ -601,7 +613,9 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
                 {
                     double global = 0.0;
 
+                    tp = timing_wtime();
                     MPI_Allreduce(&zr, &global, 1, MPI_DOUBLE, MPI_SUM, mg->cart);
+                    ph_comm += timing_wtime() - tp;
                     rz_new = cell_area * global;
 
                     if (fabs(rz_old) < 1e-30) {
@@ -638,6 +652,16 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
 
     stats->residual_norm = sqrt(dot_E_local(mg, r, r));
     stats->solve_time = timing_wtime() - t0;
+    if (getenv("PHASE") != NULL) {
+        int rank = 0;
+        double compute;
+        MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+        compute = stats->solve_time - ph_halo - ph_comm;
+        if (rank == 0) {
+            printf("phase_init=%.6f phase_halo=%.6f phase_comm=%.6f phase_compute=%.6f\n",
+                   ph_init, ph_halo, ph_comm, compute);
+        }
+    }
 
     free(B);
     free(r);

@@ -4,6 +4,7 @@
 #include "problem.h"
 #include "timing.h"
 
+#include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +12,16 @@
 #define LIDX(mg, i, j) ((i) + (mg)->nx * (j))
 
 /* __MPI_SOLVER_PART2__ */
+
+static double ph_init = 0.0;
+static double ph_apply = 0.0;
+static double ph_dot = 0.0;
+static double ph_precond = 0.0;
+static double ph_update = 0.0;
+static double ph_halo = 0.0;
+static double ph_comm = 0.0;
+static double g_dot_compute = 0.0;
+static double g_dot_comm = 0.0;
 
 static int global_i(const MpiGrid *mg, int li) {
     return mg->part.i_start + li - 1;
@@ -305,9 +316,11 @@ static void mpi_build_rhs(const MpiGrid *mg, double *B) {
 static double mpi_dot_E(const MpiGrid *mg, const double *u, const double *v) {
     double local = 0.0;
     double global = 0.0;
+    double tp;
     int li;
     int lj;
 
+    tp = timing_wtime();
 #ifdef _OPENMP
 #pragma omp parallel for collapse(2) default(none) shared(mg, u, v) \
     private(li, lj) reduction(+ : local) schedule(static)
@@ -318,8 +331,11 @@ static double mpi_dot_E(const MpiGrid *mg, const double *u, const double *v) {
             local += u[id] * v[id];
         }
     }
+    g_dot_compute += timing_wtime() - tp;
 
+    tp = timing_wtime();
     MPI_Allreduce(&local, &global, 1, MPI_DOUBLE, MPI_SUM, mg->cart);
+    g_dot_comm += timing_wtime() - tp;
     return mg->h1 * mg->h2 * global;
 }
 
@@ -396,7 +412,7 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
     double *p = NULL;
     double *Aw = NULL;
     double rz_old = 0.0;
-    double t0;
+    double t0, tp, t_start, comm_delta = 0.0;
     int iter;
     int li;
     int lj;
@@ -405,6 +421,9 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
         return -1;
     }
     memset(stats, 0, sizeof(*stats));
+    t_start = timing_wtime();
+    ph_init = ph_apply = ph_dot = ph_precond = ph_update = 0.0;
+    ph_halo = ph_comm = g_dot_compute = g_dot_comm = 0.0;
 
     B = (double *)calloc((size_t)mg->n_local, sizeof(double));
     r = (double *)calloc((size_t)mg->n_local, sizeof(double));
@@ -441,6 +460,8 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
     /* The timer starts after the initial residual, exactly as in the
      * sequential and OpenMP versions, so solve_time is comparable. */
     t0 = timing_wtime();
+    ph_init = t0 - t_start;
+    g_dot_compute = g_dot_comm = 0.0;
     for (iter = 0; iter < max_iter; ++iter) {
         double alpha;
         double beta;
@@ -449,8 +470,12 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
         double delta_sq = 0.0;
         double global_delta_sq = 0.0;
 
+        tp = timing_wtime();
         exchange_ghosts(mg, p);
+        ph_halo += timing_wtime() - tp;
+        tp = timing_wtime();
         mpi_apply_A(mg, p, Aw);
+        ph_apply += timing_wtime() - tp;
         Ap_dot = mpi_dot_E(mg, Aw, p);
         if (fabs(Ap_dot) < 1e-30) {
             break;
@@ -458,6 +483,7 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
 
         alpha = rz_old / Ap_dot;
 
+        tp = timing_wtime();
 #ifdef _OPENMP
 #pragma omp parallel for collapse(2) default(none) \
     shared(mg, p, r, Aw, alpha) private(li, lj) \
@@ -472,9 +498,12 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
                 delta_sq += d * d;
             }
         }
+        ph_update += timing_wtime() - tp;
 
+        tp = timing_wtime();
         MPI_Allreduce(&delta_sq, &global_delta_sq, 1, MPI_DOUBLE,
                       MPI_SUM, mg->cart);
+        comm_delta += timing_wtime() - tp;
         stats->last_delta = sqrt(mg->h1 * mg->h2 * global_delta_sq);
         stats->iterations = iter + 1;
 
@@ -482,18 +511,33 @@ int mpi_pcg_solve(MpiGrid *mg, double tol, int max_iter, CgStats *stats) {
             break;
         }
 
+        tp = timing_wtime();
         mpi_apply_D_inv(mg, r, z);
+        ph_precond += timing_wtime() - tp;
         rz_new = mpi_dot_E(mg, z, r);
         if (fabs(rz_old) < 1e-30) {
             break;
         }
 
         beta = rz_new / rz_old;
+        tp = timing_wtime();
         mpi_update_p_interior(mg, z, beta, p);
+        ph_update += timing_wtime() - tp;
         rz_old = rz_new;
     }
 
     stats->solve_time = timing_wtime() - t0;
+    ph_dot = g_dot_compute;
+    ph_comm = g_dot_comm + comm_delta;
+    if (getenv("PHASE") != NULL) {
+        int rank = 0;
+        MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+        if (rank == 0) {
+            printf("phase_init=%.6f phase_apply=%.6f phase_dot=%.6f phase_precond=%.6f phase_update=%.6f phase_halo=%.6f phase_comm=%.6f\n",
+                   ph_init, ph_apply, ph_dot, ph_precond, ph_update,
+                   ph_halo, ph_comm);
+        }
+    }
     stats->residual_norm = sqrt(mpi_dot_E(mg, r, r));
     stats->restarts = 0;
 

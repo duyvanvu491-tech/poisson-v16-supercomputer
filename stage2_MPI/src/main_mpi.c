@@ -37,6 +37,7 @@ int main(int argc, char **argv) {
     CgStats stats;
     double t0;
     double build_time;
+    double t_fin;
 
     MPI_Init(&argc, &argv);
     MPI_Comm_rank(MPI_COMM_WORLD, &rank);
@@ -129,7 +130,11 @@ int main(int argc, char **argv) {
         printf("vtk=%s\n", vtk_path);
     }
 
+    t_fin = timing_wtime();
     mpi_grid_destroy(&mg);
+    if (rank == 0) {
+        printf("finalize_time=%.6f\n", timing_wtime() - t_fin);
+    }
     MPI_Finalize();
     return exit_code;
 }
