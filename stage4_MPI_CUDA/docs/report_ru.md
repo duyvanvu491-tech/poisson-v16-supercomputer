@@ -101,7 +101,7 @@ mpisubmit.pl -p 2 -t 1 -g 2 -w 00:15 ./bin/poisson_cuda -- 2048 2048 1e-8 /dev/n
 Исходный код этапов 1–4, Makefile, скрипты сборки и этот отчёт:
 https://github.com/duyvanvu491-tech/poisson-v16-supercomputer
 
-Ветки репозитория: `stage1-openmp`, `stage2-mpi`, `stage3-mpi-openmp`, `stage4-mpi-cuda`; `main` содержит все этапы и отчёт.
+Ветки репозитория: `sequential` (чистая последовательная версия), `parallel` (итоговая MPI+CUDA), `stage1-openmp`, `stage2-mpi`, `stage3-mpi-openmp`, `stage4-mpi-cuda` (история этапов); `main` содержит все этапы и отчёт.
 
 Для фазовых замеров CPU-версий этапов 1–3 используется `PHASE=1`, для CUDA — `CUDA_PROFILE=1`; финализация печатается в `main`.
 
@@ -209,4 +209,4 @@ https://github.com/duyvanvu491-tech/poisson-v16-supercomputer
 | 8 | Времена циклов, инициализации, завершения, H2D/D2H и обменов | Таблицы 5 и 6 |
 | 9 | Без разделяемой памяти для редукций | §3, `cuda_solver.cu` |
 | 10 | Размер под GPU, ресурсы узла, 3–5 минут, новые запуски MPI/OpenMP | §3, §5, таблица 4 |
-| 11 | Git-ссылка, история, ветки, отчёт | §7, GitHub |
+| 11 | Git-ссылка, история, ветки, отчёт | §7, GitHub (`sequential`/`parallel` + ветки этапов) |
