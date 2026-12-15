@@ -73,6 +73,12 @@ Makefile содержит обязательные переменные \texttt{
 \includegraphics[width=0.95\linewidth]{fig/stage4_speedup.png}
 \caption{Ускорение и эффективность на $2048\times2048$ по полному времени. Слева $S=T_{seq}/T_{total}$; справа $E_{MPI}=S_{MPI}/20$ и эффективность масштабирования GPU $E_{GPU}=S(2\,\text{GPU})/(2S(1\,\text{GPU}))$.}
 \end{figure}
+\setcounter{figure}{1}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.68\linewidth]{fig/solution400.png}
+\caption{Приближённое решение $u(x,y)$ на сетке $400\times600$ (этап 2, MPI); цвет — значение сеточной функции.}
+\end{figure}
 \section*{6 Выводы}
 \begin{enumerate}
   \item Реализована MPI+CUDA-версия задачи Пуассона с той же декомпозицией и тем же критерием CG, что и на этапах 1–3. Решения на сетках $80\times80$ и $800\times1200$ совпадают с последовательными в пределах ошибки остановки.
