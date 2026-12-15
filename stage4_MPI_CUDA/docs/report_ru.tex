@@ -79,8 +79,8 @@ Makefile содержит обязательные переменные \texttt{
 \setcounter{figure}{0}
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.95\linewidth]{fig/stage4_speedup.png}
-\caption{Ускорение и эффективность на $2048\times2048$ по полному времени. Слева $S=T_{seq}/T_{total}$; справа $E_{MPI}=S_{MPI}/20$ и эффективность масштабирования GPU $E_{GPU}=S(2\,\text{GPU})/(2S(1\,\text{GPU}))$.}
+\includegraphics[width=1.0\linewidth]{fig/stage4_speedup.png}
+\caption{Этап 4, $2048\times2048$, по полному времени. (a) $S=T_{seq}/T_{total}$; (b) эффективность CPU-версий: $E_{MPI}=S_{MPI}/20$, $E_{OpenMP}=S/8$; OpenMP 8 нитей* — дополнительный запуск, не все ресурсы узла; (c) масштабирование GPU: $S(1\,\text{GPU})$, $S(2\,\text{GPU})$, штриховая — линейное масштабирование; $E_{GPU}=S(2\,\text{GPU})/(2S(1\,\text{GPU}))=0{,}93$, $S(2\,\text{GPU})/S(1\,\text{GPU})=1{,}86$.}
 \end{figure}
 \setcounter{figure}{2}
 \begin{figure}[htbp]
@@ -263,7 +263,7 @@ $800\times1200$ & 2 & 4585 & $6{,}8\cdot10^{-8}$ & $3{,}80\cdot10^{-8}$ \\
 2 & Makefile с \texttt{ARCH=sm\_60} и \texttt{HOST\_COMP=mpicc} & §3, Makefile \\
 3 & Все этапы: MPI, OpenMP, MPI+GPU & §2, таблицы 1–4 \\
 4 & Все времена, графики ускорения и эффективности относительно последовательной программы & Таблицы 1–6, рис. 1, 2 \\
-5 & MPI+GPU не медленнее MPI и OpenMP & §5, таблица 4 (OpenMP 8 нитей и MPI-20) \\
+5 & MPI+GPU не медленнее MPI и OpenMP & §5, таблица 4, рис. 1 (OpenMP 8 нитей и MPI-20) \\
 6 & Пояснение характера ускорений и отклонений & §5, §6 \\
 7 & Оценка корректности, особенно MPI+GPU & §4, таблица 7 \\
 8 & Времена циклов, инициализации, завершения, H2D/D2H и обменов & Таблицы 5 и 6 \\
