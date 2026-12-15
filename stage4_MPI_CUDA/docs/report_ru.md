@@ -98,8 +98,9 @@ mpisubmit.pl -p 1 -t 1 -g 1 -w 00:15 ./bin/poisson_cuda -- 2048 2048 1e-8 /dev/n
 mpisubmit.pl -p 2 -t 1 -g 2 -w 00:15 ./bin/poisson_cuda -- 2048 2048 1e-8 /dev/null
 ```
 
-Исходный код этапов 1–4, Makefile, скрипты сборки и этот отчёт:
-https://github.com/duyvanvu491-tech/poisson-v16-supercomputer
+**Ссылка на репозиторий (GitHub):** https://github.com/duyvanvu491-tech/poisson-v16-supercomputer
+
+Исходный код этапов 1–4, Makefile, скрипты сборки и этот отчёт размещены в репозитории.
 
 Ветки репозитория: `sequential` (чистая последовательная версия), `parallel` (итоговая MPI+CUDA), `stage1-openmp`, `stage2-mpi`, `stage3-mpi-openmp`, `stage4-mpi-cuda` (история этапов); `main` содержит все этапы и отчёт.
 

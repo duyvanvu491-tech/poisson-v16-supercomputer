@@ -10,6 +10,7 @@
 \usepackage{array}
 \usepackage{tabularx}
 \usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
 \usepackage{caption}
 \usepackage{float}
 \usepackage{enumitem}
@@ -103,7 +104,8 @@ mpisubmit.pl -p 1 -t 1 -g 1 -w 00:15 ./bin/poisson\_cuda -- 2048 2048 1e-8 /dev/
 mpisubmit.pl -p 2 -t 1 -g 2 -w 00:15 ./bin/poisson\_cuda -- 2048 2048 1e-8 /dev/null
 \end{flushleft}
 }
-Исходный код этапов 1–4, Makefile, скрипты сборки и этот отчёт: https://github.com/duyvanvu491-tech/poisson-v16-supercomputer
+\textbf{Ссылка на репозиторий (GitHub):} \url{https://github.com/duyvanvu491-tech/poisson-v16-supercomputer}
+Исходный код этапов 1–4, Makefile, скрипты сборки и этот отчёт размещены в репозитории.
 Ветки репозитория: \texttt{sequential} (чистая последовательная версия), \texttt{parallel} (итоговая MPI+CUDA), \texttt{stage1-openmp}, \texttt{stage2-mpi}, \texttt{stage3-mpi-openmp}, \texttt{stage4-mpi-cuda} (история этапов); \texttt{main} содержит все этапы и отчёт.
 Зеркало репозитория на Polus: \texttt{\textasciitilde{}/poisson-v16-supercomputer.git} (доступ по учётной записи Polus).
 Для фазовых замеров CPU-версий этапов 1–3 используется \texttt{PHASE=1}, для CUDA — \texttt{CUDA\_PROFILE=1}; финализация печатается в \texttt{main}.
