@@ -4,6 +4,7 @@ logs/
 results/
 *.aux
 *.log
+*.out
 *.vtk
 *.exe
 __pycache__/
