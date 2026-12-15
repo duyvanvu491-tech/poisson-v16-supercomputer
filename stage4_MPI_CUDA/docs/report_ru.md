@@ -103,6 +103,8 @@ https://github.com/duyvanvu491-tech/poisson-v16-supercomputer
 
 Ветки репозитория: `sequential` (чистая последовательная версия), `parallel` (итоговая MPI+CUDA), `stage1-openmp`, `stage2-mpi`, `stage3-mpi-openmp`, `stage4-mpi-cuda` (история этапов); `main` содержит все этапы и отчёт.
 
+Зеркало репозитория на Polus: `~/poisson-v16-supercomputer.git` (доступ по учётной записи Polus).
+
 Для фазовых замеров CPU-версий этапов 1–3 используется `PHASE=1`, для CUDA — `CUDA_PROFILE=1`; финализация печатается в `main`.
 
 ## 8 Приложение
