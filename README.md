@@ -14,7 +14,9 @@
 
 Итоговый отчёт: `stage4_MPI_CUDA/docs/report_ru.pdf`.
 Ссылка на репозиторий: https://github.com/duyvanvu491-tech/poisson-v16-supercomputer
-Зеркало на Polus: `~/poisson-v16-supercomputer.git`.
+Зеркало на Polus: `/home_edu/edu-cmc-skmodel26-601/edu-cmc-skmodel26-601-04/poisson-v16-supercomputer.git`.
+
+Рабочий каталог этапа 4 на Polus: `/home_edu/edu-cmc-skmodel26-601/edu-cmc-skmodel26-601-04/poisson_v16_etap4_MPI_CUDA` (код, `logs/`, `results/`, `docs/report_ru.pdf`).
 
 - `stage1_OpenMP/` — последовательная программа и OpenMP-версия;
 - `stage2_MPI/` — MPI-версия;

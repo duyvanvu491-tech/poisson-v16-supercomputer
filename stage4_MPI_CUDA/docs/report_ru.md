@@ -104,7 +104,9 @@ mpisubmit.pl -p 2 -t 1 -g 2 -w 00:15 ./bin/poisson_cuda -- 2048 2048 1e-8 /dev/n
 
 Ветки репозитория: `sequential` (чистая последовательная версия), `parallel` (итоговая MPI+CUDA), `stage1-openmp`, `stage2-mpi`, `stage3-mpi-openmp`, `stage4-mpi-cuda` (история этапов); `main` содержит все этапы и отчёт.
 
-Зеркало репозитория на Polus: `~/poisson-v16-supercomputer.git` (доступ по учётной записи Polus).
+Рабочий каталог на Polus (учётная запись `edu-cmc-skmodel26-601-04`): `~/poisson_v16_etap4_MPI_CUDA` — код, `logs/`, `results/`, `docs/report_ru.pdf`.
+
+Зеркало репозитория: `~/poisson-v16-supercomputer.git` в том же home.
 
 Для фазовых замеров CPU-версий этапов 1–3 используется `PHASE=1`, для CUDA — `CUDA_PROFILE=1`; финализация печатается в `main`.
 

@@ -42,3 +42,10 @@ bash scripts/smoke_test_cuda.sh
 ```
 
 Отчёт: `docs/report_ru.pdf`.
+
+Каталог с кодом, логами и результатами на Polus:
+`/home_edu/edu-cmc-skmodel26-601/edu-cmc-skmodel26-601-04/poisson_v16_etap4_MPI_CUDA`.
+
+Для сборки под другой учётной записью скопируйте каталог в свой home (`cp -r`) или
+клонируйте GitHub-репозиторий: писать в чужой home нельзя, поэтому `make` там
+завершится ошибкой доступа.
