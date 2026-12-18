@@ -1,0 +1,14 @@
+﻿MPIEXEC=C:\Program Files\Microsoft MPI\Bin\mpiexec.exe
+SEQ=True MPI=True
+--- P=1 ---
+variant=16 mode=mpi M=80 N=80 procs=1 px=1 py=1 h1=3.535534e-02 h2=2.500000e-02 eps=1.250000e-03
+threads=1
+build_time=0.004924 solve_time=0.012931 iterations=476 residual=1.332518e-05 delta=8.727007e-09 restarts=0
+vtk=NUL
+
+--- P=4 ---
+variant=16 mode=mpi M=80 N=80 procs=4 px=2 py=2 h1=3.535534e-02 h2=2.500000e-02 eps=1.250000e-03
+threads=1
+build_time=0.001730 solve_time=0.005384 iterations=461 residual=1.312121e-05 delta=9.227400e-09 restarts=0
+vtk=NUL
+

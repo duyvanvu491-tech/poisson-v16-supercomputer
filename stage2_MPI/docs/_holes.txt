@@ -1,0 +1,228 @@
+1: ?% !TeX program = xelatex
+59: % ---------- заголовок раздела: �?| РУ | �?----------
+64: % ---------- двуязычный блок: слева РУ, справа �?----------
+216: 把网格切�?$p_x\times p_y$ 的二维笛卡尔进程格；每个进程保存自己的子�?
+217: \textbf{外加一�?halo 虚网格}，每次迭代与四个邻居�?\textbf{4 次}
+218: \texttt{MPI\_Sendrecv} 交换数据；而物理边界条件（Dirichlet）\emph{从不需要传送}—�?
+219: 它在本地�?$v_0(x,y)$ 算出，边界处那层 halo �?\texttt{MPI\_PROC\_NULL} 保护、不被覆盖�?
+242: \textbf{代码做了什么。} �?\texttt{mpi\_grid\_create()} 里把进程�?$P$ 分解�?
+245: 其中 \texttt{dims} $=\{p_x,p_y\}$、\texttt{periods} $=\{0,0\}$�?
+246: \texttt{reorder} $=0$（进程号不变，只是给它配上坐标）�?
+249: �?$|p-q|$ 最小的一对，也就是让子块尽量接近正方形。理由：子块面积固定时，
+250: 通信量正比于\emph{周长} $2(i+j)$，正方形周长最小�?
+267: \texttt{MPI\_Cart\_shift} 返回 \texttt{MPI\_PROC\_NULL}——这个值会自动把这�?
+268: 方向的通信"关掉"�?
+306: {\color{cB}$\blacksquare$} \texttt{MPI\_PROC\_NULL} --- соседа нет \;/\; 无邻�?\quad
+314: {矩形是计算区域，绿色曲线是真实边�?$\partial D$，Dirichlet 条件就施加在这里�?
+324: \textbf{关于 $p_x\times p_y$：} 选择最接近正方形的因子对；�?$P$ 为素数（3�?�?）时
+325: 没有选择余地，只能是 $1\times P$ 的条带，通信几乎全部压在两条长边上�?
+332: \secbar{2}{Ранг процесса $\ne$ координата, и почему нельзя угадывать}{进程�?�?坐标}
+349: \textbf{问题在哪。} \texttt{decompose\_create()} 里最初写的是"人之常情"的假设—�?
+352: 这个假设\emph{不成立}：MPI 标准并没有规定笛卡尔通信子里的编号顺序�?
+353: 例如 MS-MPI 就是\emph{按列}编号的�?
+355: \textbf{解决办法。} �?\texttt{MPI\_Cart\_create()} 之后立刻按通信子自己给出的
+360: \texttt{MPI\_Cart\_coords()}，而不是从进程号反推坐标。结论：代码在任�?MPI
+361: 实现上都正确�?
+398: {同一�?$2\times4$ 进程格：左边是想当然公式 \texttt{rank}\,\%\,$p_x$ 给出的编号，右边�?
+399: MS-MPI 的真实编号。高亮的是进程~2：按公式它该�?$(0,1)$ 号块，实际拿到的�?$(0,2)$ 号块。}
+455: \textbf{分什么。} 总节点数 $(M+1)(N+1)$，其中内�?$(M-1)(N-1)$ 个：$i=0$�?i=M$�?
+456: $j=0$�?j=N$ 这几排节点落在区域边界上，值已给定，不需要求解�?
+458: \textbf{怎么分。} \texttt{split\_range()} 的做法：�?$n=M-1$（或 $N-1$），$q=n/p$�?
+459: $r=n\bmod p$。前 $r$ 个进程拿 $q+1$ 个节点，其余�?$q$ 个。差不超�?1，按节点�?
+460: 算是绝对均衡。之后下标整�?$+1$，让 0 号节点仍然是边界节点�?
+464: $\texttt{li}=\texttt{local\_i}+2$�?\texttt{lj}=\texttt{local\_j}+2$�?
+491:     \pgfmathsetmacro{\sh}{(\i==0 || \i==6 || \j==0 || \j==4)?1:0}
+511: {上：$M-1=79$ 个内点按 $p_x=4$ 分成 20�?0�?0�?9 四段。下：单个进程的数组——灰色一圈是
+543: \textbf{阶段一（OpenMP）。} 单进程、单数组覆盖整张网格�?(M+1)(N+1)$ 个节�?
+544: $\times$ 5 �?\texttt{double} 数组（\texttt{Q}、\texttt{F}、\texttt{v0}�?
+545: \texttt{diag}、\texttt{w}），再加 \texttt{pcg\_solve()} �?5 个临时数�?
+546: （\texttt{B}、\texttt{r}、\texttt{z}、\texttt{p}、\texttt{Ap}）。共 10 个数组�?
+548: \textbf{阶段二（MPI）。} 每个进程分配\emph{自己的}数组，大�?
+549: $\texttt{n\_local}=(\texttt{local\_i}+2)(\texttt{local\_j}+2)$，即�?halo 一圈：
+551: \item 常驻的——在 \texttt{mpi\_grid\_create()} 里：\texttt{Q}、\texttt{F}�?
+552:   \texttt{v0}、\texttt{diag}、\texttt{w}�?
+553: \item 临时的——在 \texttt{mpi\_pcg\_solve()} 里：\texttt{B}、\texttt{r}�?
+555: \item 两个打包缓冲 \texttt{halo\_send}/\texttt{halo\_recv}，长�?
+556:   $\texttt{halo\_cap}=\max(\texttt{local\_i},\texttt{local\_j})$�?
+558: 全部�?\texttt{calloc()} 申请，所�?halo 一圈天然是 0——这对边界条件很重要
+559: （见�?6 节）。释放走 \texttt{mpi\_grid\_destroy()}�?
+560: \texttt{MPI\_Comm\_free()} 加逐数�?\texttt{free()}�?
+579: 所有进程加起来比阶段一略多，多出来的正是重复存储的 halo 那几圈。进程越多开销占比越大�?
+580: $80\times80$ 网格�?$P=16$ 时已�?$+15\%$（子块变小，�?halo 一圈始终存在）�?
+601: �?$10\cdot(\texttt{li}\,\texttt{lj})\cdot8$ 字节计算；halo 缓冲�?\le 2.4$ KB）未计入。}
+631: {同一份数据（左为阶段一，右为阶段二 $P=4$）按比例画出。单个进程的块小�?3.7 倍，
+632: 但总量略大：多出来的就是每个块左侧那条深色窄带——重复存储的 halo 列。网�?$80\times80$。}
+641: \ \ 输出 VTK 时，0 号进程还会额外建\emph{整张}网格�?\texttt{MPI\_Gatherv} �?
+642: 缓冲，因�?0 号进程的峰值内存更高；但这一步发生在 \texttt{solve\_time} 计时结束之后�?
+666: \texttt{F}   & \texttt{n\_local} & 右端�?$\text{frac}\cdot f$\\
+667: \texttt{v0}  & \texttt{n\_local} & 边界�?/ 初值\\
+694: \texttt{sizes}, \texttt{displs}, \texttt{all\_data} & $\sim$\texttt{n\_local}$\cdot P$ & �?0 号进程，仅输�?VTK\\
+726: \textbf{谁找谁要。} 每次迭代都需要自己块周围一�?别人�?值�?
+729: \item \emph{打包}：把这条边装进连续缓�?\texttt{halo\_send}（内存里的列是不连续的，
+730:   元素间隔�?\texttt{nx}）；
+732:   $x$ 方向�?tag 10�?y$ 方向�?tag 11�?
+733: \item \emph{解包}：把收到的数据写�?halo 列�?
+735: \textbf{几条消息。} 一次交换正�?\textbf{4} �?\texttt{MPI\_Sendrecv}：左、右、下、上�?
+736: \textbf{四个角不交换}—�? 点格式从不读角点，它只要四个邻居�?
+738: \textbf{原来的写法。} 旧版对边上的\emph{每一个}节点都调一�?\texttt{MPI\_Sendrecv}�?
+739: 每次迭代�?$2(\texttt{local\_i}+\texttt{local\_j})$ 条消息。对 $100\times150$ 的块�?
+740: �?500 条消息而不�?4 条�?
+777: \texttt{src/mpi\_solver.c} �?\texttt{exchange\_ghosts()} �?$x$ 方向�?y$ 方向结构相同�?
+778: 只是换成长度�?\texttt{local\_i} 的整行（行在内存中连续），tag �?11。}
+789: \texttt{if} 直接不进：带 \texttt{MPI\_PROC\_NULL} �?\texttt{MPI\_Sendrecv} 是合法的空调�?
+790: （不传数据、几乎不耗时）。此�?halo 单元保持原样。里面是什么、为什么这样对——见下一节�?
+800:     \pgfmathsetmacro{\sh}{(\i==0 || \i==6 || \j==0 || \j==5)?1:0}
+853: {一次交�?= 4 �?\texttt{MPI\_Sendrecv}。蓝色是要打包发出的边界�?行，邻居靠它得到自己�?
+873: 方向 & 发什�?& 长度 & tag\\
+875: �?& �?$\texttt{li}=1$ �?& \texttt{local\_j} & 10\\
+876: �?& �?$\texttt{li}=\texttt{local\_i}$ �?& \texttt{local\_j} & 10\\
+877: �?& �?$\texttt{lj}=1$ �?& \texttt{local\_i} & 11\\
+878: �?& �?$\texttt{lj}=\texttt{local\_j}$ �?& \texttt{local\_i} & 11\\
+892: \textbf{一次交换的代价}�?400\times600$�?P=16$，块 $100\times150$）：4 条消息，
+893: 每个方向 150 �?100 �?\texttt{double}，即发出 $2(100+150)\cdot 8 = 4000$ 字节�?
+894: 收进同样多。对比：每次迭代的有用计算是 $100\cdot150=15000$ 个节�?$\times$ 9 �?
+895: 模板运算。交换的数据量很小，贵在\emph{延迟}——每次迭代要�?4 次邻居�?
+923: $x^2+y^2=2$ 与两�?$|y|=1$ 的线段）——那是整个问题的边界，不是进程之间的边界�?
+924: 那里的值不用算，直接由公式 $v_0(x,y)$ 给出。所以也不需要从邻居那里传过来�?
+927: 凡\emph{全局}下标落在边界上（$g_i=0$�?g_i=M$�?g_j=0$ �?$g_j=N$）的位置�?
+928: 就把 $w$ 置为 $v_0$�?
+930: \textbf{为什么交换不会把它冲掉。} \texttt{mpi\_pcg\_solve()} 里的顺序是固定的�?
+934: 交换只覆�?真的有邻�?的那几边。凡�?\texttt{MPI\_PROC\_NULL} 的边根本不交换，
+935: 于是事先放好�?$v_0$ 保持原样。物理边界条件与进程间边界压根不重叠�?
+998: （\texttt{MPI\_PROC\_NULL}），交换不发生，halo 里保留着事先写好的边界�?$v_0(x,y)$。}
+1020: 和它�?halo 单元同样有效。}
+1036: \textbf{修正向量的一个细�?$p$。} PCG 迭代的是增量而不是解本身�?w$ �?Dirichlet 条件
+1037: 对应 $p$ 的\emph{齐次}条件：在真实边界�?$p=0$。这一点是自动满足的：$p$ �?
+1038: \texttt{calloc()} 申请（全 0），�?\texttt{exchange\_ghosts()} 不会�?
+1039: \texttt{MPI\_PROC\_NULL} 的那几边。于是边界处�?halo 保持 0，模板计算正确，�?$w$ �?
+1040: 边界上始终不变（更新只在内部节点上进行）�?
+1043: $w=v_0$ 写进数组四周。完全不需要通信——整个进程只有一个数组�?
+1055: \textbf{1.} 边界条件\emph{不传送}：它�?$v_0(x,y)$ 在本地算出。\quad
+1056: \textbf{2.} 只传\emph{内部}的值——每条边一�?一行，每次迭代�?4 条消息。\quad
+1057: \textbf{3.} 区域边界处的 halo 填入 $v_0$，并�?\texttt{MPI\_PROC\_NULL} 保护，不会被覆盖�?
+1083: 边界处的�?& $v_0(x,y)$ & 不会被读\\
+1084: 内部的角 & 没人�?& 不会被读\\
+1093: \secbar{7}{Цена одной итерации: 4 Sendrecv $+$ 3 Allreduce}{一次迭代的代价�? 次交�?+ 3 次归约}
+1112: \textbf{一次迭代的顺序}（来�?\texttt{mpi\_pcg\_solve()}）：
+1114: \item \texttt{exchange\_ghosts(p)}—�? �?\texttt{MPI\_Sendrecv}�?
+1115: \item \texttt{mpi\_apply\_A(p, Aw)}——本地算，不通信�?
+1116: \item \texttt{mpi\_dot\_E(Aw, p)}——\texttt{MPI\_Allreduce}�?
+1117: \item 更新 $w$�?r$，累�?$\delta^2$——本地；
+1118: \item �?$\delta^2$ �?\texttt{MPI\_Allreduce} 并判收敛 $\delta<tol$�?
+1120:   \texttt{MPI\_Allreduce}�?
+1121: \item $\beta=rz_{new}/rz_{old}$，\texttt{p = z + beta*p}——本地�?
+1123: \textbf{每次迭代合计：} 一�?halo 交换（内�?4 �?\texttt{MPI\_Sendrecv}�? 3 次集合操作�?
+1124: 本地活是 4 遍网格遍历；它随 $P$ 增大而变短，等待（延迟）却不变。这就解释了典型的加速比曲线�?
+1125: $P\approx8\ldots16$ 之前接近线性，之后走平�?
+1150:       {\textbf{одна итерация PCG} \;/\; 一�?PCG 迭代 \;\;$\longrightarrow$};
+1165: {阶段二一�?PCG 迭代：本地计算（蓝色）�? �?halo 交换点（绿色，内�?4 �?
+1166: \texttt{MPI\_Sendrecv}）�? 次集合操作（红色）。红色块是进程真正等待其它进程的地方。}
+1177: \ \ 每次迭代每个进程只发�?4 KB，却要做�?$1.5\times10^{5}$ 次模板运算：每发 1 字节
+1179: （各 $\log_2 P$ 步）不随 $P$ 减小。所以加速比卡在通信上，而不是算术上�?
+1228: \textbf{共同点。} 两个阶段解的是\emph{同一个}离散问题：相同的 $h_1,h_2$�?
+1229: $\varepsilon=h^2$、系�?$Q$�?F$、\texttt{diag}，同一�?Jacobi 预条�?PCG �?
+1230: $\delta<10^{-8}$ 的收敛判据。差别只在于\emph{谁}保存节点、以及节点如何拿到邻居的值�?
+1245: \item \emph{数据划分}�?谁负责哪�?的协调（\texttt{decompose.c}）；
+1247: \item 通过 \texttt{MPI\_Allreduce} 求\emph{全局和}——没有它 PCG �?
+1248:   $\alpha$�?\beta$�?\delta$ 都算不出来�?
+1259: \qa{1.}{Почему декомпозиция двумерная, а не одномерная (полосами)?}{为什么用二维划分，不用一维条带？}
+1267: 若用 $1\times P$ 条带，每个进程只有两个邻居，但每条边�?$M-1$ 个节点，通信量按
+1269: $\texttt{local\_i}\approx\texttt{local\_j}\approx\sqrt{S}$ 的周�?
+1270: $2(\texttt{local\_i}+\texttt{local\_j})\approx4\sqrt{S}$ 更小。而且一维划分限制进程数�?
+1271: $p_y\le N-1$�?
+1274: \qa{2.}{Почему \texttt{periods}=\{0,0\}, а не периодическая решётка?}{为什�?\texttt{periods}=\{0,0\}，而不用周期性？}
+1282: 最边上的进程会互相交换数据，把边界上的 $v_0$ 冲掉——解就错了�?
+1283: \texttt{periods}=0 正好给出需要的行为：边上没有邻居�?
+1286: \qa{3.}{Почему 4 сообщения, а не 8?}{为什么是 4 条消息，不是 8 条？}
+1294: 所以四次调用。若改用非阻塞操作，则需�?8 �?
+1295: （每条边 \texttt{Isend}+\texttt{Irecv}）再�?\texttt{Waitall}�?
+1298: \qa{4.}{Почему не пересылаются угловые (диагональные) элементы?}{为什么不交换四个角（对角）？}
+1305: 因为 5 点格式只�?$(i\pm1,j)$ �?$(i,j\pm1)$。角上的 halo 单元
+1307: 就必须加对角交换——那就变�?8 条消息�?
+1310: \qa{5.}{Что будет, если $P$ --- простое число, например 7?}{如果 $P$ 是素数（比如 7）会怎样？}
+1317: \texttt{choose\_factors()} 会返�?$1\times7$——一条带。算得对，但通信量更大：
+1318: 边长�?$N-1$ 而不�?$N/p_y$。这不是 bug，而是拓扑决定的；所以报告里比较�?
+1319: $P=8$ �?$P=16$ 都取正方形子块�?
+1323: \qa{6.}{Можно ли взять $P$ больше, чем узлов по направлению?}{进程数能不能超过该方向上的节点数？}
+1331: 这里要诚实：代码里没有显式检�?$M-1\ge p_x$。当 $M=N=80$�?P\le16$ 时子块是
+1333: 分到\emph{零}个节点——这种子块没有可算的东西，应当承认为实现的限制，而不是方法本身的性质�?
+1336: \qa{7.}{Почему \texttt{Allreduce}, а не \texttt{Reduce}$+$\texttt{Bcast}?}{为什么用 \texttt{Allreduce}，不�?\texttt{Reduce}+\texttt{Bcast}？}
+1343: 标量�?$\langle Ap,p\rangle$�?\langle z,r\rangle$ 和范�?$\delta$ 是\emph{每个}进程都要用的�?
+1344: $\alpha$�?\beta$ 和停机判据都由它算。\texttt{MPI\_Allreduce} 把归约和广播合成一次调�?
+1345: （内�?$\log_2 P$ 步），更短，也少写代码�?
+1348: \qa{8.}{Как решение снова оказывается на одной сетке (для VTK)?}{结果怎么又回到一张完整网格上（为�?VTK）？}
+1356: \texttt{mpi\_gather\_solution()}：每个进程把自己的块（\emph{不含} halo）打包成连续缓冲�?
+1357: \texttt{MPI\_Gather} 收集各块大小，\texttt{MPI\_Gatherv} 把数据收�?0 号进程�? 号进程按
+1359: �?\texttt{grid\_set\_boundary\_values()} 并写 VTK�?
+1362: \qa{9.}{Почему решение совпадает с последовательным эталоном?}{为什么结果和串行基准一致？}
+1370: 离散方式相同�?h_1,h_2,\varepsilon=h^2,Q,F,\texttt{diag}$）、PCG 相同、判据相同。标量积只在
+1371: 内部节点上累加，所以各进程贡献之和正好等于全局值（halo 不会被重复计入）�?
+1372: 验证：\texttt{smoke\_test} �?$80\times80$ 上比�?$P=1,2,4$ �?VTK，且
+1373: \texttt{logs/} 中所有运行都满足 $\delta<10^{-8}$�?
+1383: \begin{keybox}[title={Скажите так (�?40 секунд) / 可以照着这样说}]
+1410: 本问题用�?Jacobi 预条件的共轭梯度法在 $(M+1)\times(N+1)$ 网格上求解。第二阶段把网格
+1411: 划到 $p_x\times p_y=P$ 的\emph{二维笛卡尔}进程格上；两个因子取尽量接近的一对，使子块接�?
+1412: 正方形、周长（也就是通信量）最小。每个进程保存自己的内部节点块\emph{外加一�?halo 虚网格}�?
+1413: �?$\texttt{li}\times\texttt{lj}=(\texttt{local\_i}+2)\times(\texttt{local\_j}+2)$ 的数组�?
+1415: 边界条件\emph{完全不传送}：区域边界上的值由公式 $v_0(x,y)$ 直接给出、在本地写入；边界处�?
+1417: \texttt{MPI\_PROC\_NULL}。真正交换的只有内部的值：每次迭代�?4 �?
+1418: \texttt{MPI\_Sendrecv}，每条边一列或一行；四个角不需要，因为 5 点格式不读它们�?
+1419: 此外每次迭代还有 3 �?\texttt{MPI\_Allreduce}，用于标量积和修正量的范数�?
+1421: 内存由每个进程自己按自己的块分配�?0 个长度为 \texttt{n\_local} 的数组，加两个打包缓冲�?
+1422: 所有进程加起来比串行版�?$0{,}8$--$15\%$，多出来的正是重复存储的 halo 列�?
+1452: \texttt{logs/stage2\_*.out} 的日志算出，没有"�?的成分。公式：
+1453: $\texttt{gi}=\texttt{i\_start}+\texttt{li}-1$�?
+1454: $\texttt{n\_local}=(\texttt{local\_i}+2)(\texttt{local\_j}+2)$�?
+1455: 每次迭代交换 $2(\texttt{local\_i}+\texttt{local\_j})$ �?\texttt{double}。}
+1472: �?�?P=4$ 时它自己打印 \texttt{procs=4 px=2 py=2}——说明二维划分真的生效了�?
+1473: �?）换 $P$ 后解不变�?\delta<10^{-8}$，VTK 与串行基准一致）�?
+1474: 下面就是依次要敲的命令，以及程序的真实输出�?
+1513: 编译就是普通的 \texttt{make}，产出两个可执行文件——串行基准和 MPI 版本�?
+1514: Windows（MS-MPI，\texttt{mpicc} �?\texttt{PATH} 里）：\\
+1517: �?Polus 上同样一条，外加加载 \texttt{SpectrumMPI}：\\
+1519: 屏幕上应出现 \texttt{Build complete} �?\texttt{ls -la bin/}�?
+1530:   а не программы / 启动多少�?MPI 进程（\texttt{mpiexec} 的选项，不是程序的�?&
+1532: \texttt{M N} & размеры сетки: узлов $(M+1)\times(N+1)$ / 网格尺寸（节点数 $M+1$, $N+1$�?&
+1534: \texttt{tol} & порог по норме поправки $\delta$ / 修正量范数的收敛阈�?&
+1537:   (Windows) --- не писать файл / VTK 输出路径；给 \texttt{/dev/null} �?\texttt{NUL} 表示不写 &
+1548: 输入检查是内置的：$M<2$ �?$N<2$ 时打�?\texttt{M and N must be >= 2} 并返�?1�?
+1549: 只给一个参数时打印 \texttt{Usage}，返回码也是 1。这一点值得演示：说明参数真的被解析了�?
+1559: 演示从简到繁：先单进程（基准），再用 MPI 算同一个题——先 $P=1$，再 $P=4$�?
+1560: 网格很小�?80\times80$），每次只需零点几秒，演示节奏不会被打断�?
+1583: $P=1$ �?MPI 版打印的 \texttt{iterations=476}、\texttt{residual}、\texttt{delta}
+1584: 与串行基准\emph{完全一致}（连最后一位都相同）。这正说�?MPI 代码既没改离散格式�?
+1585: 也没改停机判据，变的只是"谁来计算这些节点"�?
+1611: \textbf{怎么讲。}第一，程序\emph{自己}打印 \texttt{procs=4 px=2 py=2}——说�?
+1613: �?$0{,}0129$ 降到 $0{,}0054$ 秒：四个进程确实在分担计算。第三，$80\times80$
+1614: �?$P=8$ 反而\emph{比} $P=4$ 慢（$0{,}0080$ vs $0{,}0054$）：网格太小�?
+1615: halo 交换加三�?\texttt{Allreduce} 的开销把收益吃光了——正�?§7 说的现象�?
+1618: \substep{Шаг 5. Как показать топологию: смотрим на \texttt{px=} и \texttt{py=} / 怎么演示拓扑：只�?\texttt{px=} \texttt{py=}}
+1626: 不需要额外的“调试模式”：程序第一行就打印 $p_x$ �?$p_y$，只要改 \texttt{-n}
+1627: 再读结果即可。下表的数是实测的：左边是本机（MS-MPI�?80\times80$），
+1628: 右边�?Polus 上的作业日志 \texttt{logs/stage2\_*.out}�?400\times600$）�?
+1659: 性能不同），所�?$P=4\to8$ 的跳变看起来偏大；正式的时间与加速比在报告里�?
+1660: 这里真正要看的是另一列：$p_x\times p_y$ 恒等�?$P$，而且这是程序自己打印的�?
+1663: \substep{Шаг 6. Как показать, что краевые условия и гало не сломаны / 怎么证明边界条件�?halo 没出错}
+1675: 两个独立的证据。\emph{内部证据：}每行输出�?\texttt{delta} 都低于阈�?
+1676: （约 $9\times10^{-9}<10^{-8}$）——说明迭代收敛到同一个离散解�?
+1677: \emph{外部证据：}�?VTK 与串行基准比较。现成脚本一次做完：
+1679: Windows 上在 Git Bash（MSYS2）里跑，并给�?\texttt{mpiexec} 路径�?
+1699: \textbf{怎么用一句话解释。}�?\texttt{delta}$\approx9\times10^{-9}$ 的情况下�?
+1700: 两次结果相差不超�?$6{,}4\times10^{-8}$，说明进程通过 halo 拿到别人的那一列之后，
+1701: 算出来的值与整张网格上算的完全相同。若 \texttt{exchange\_ghosts()} 没被调用�?
+1702: �?\texttt{memset}$\to$\texttt{restore\_boundary}$\to$\texttt{exchange\_ghosts}
+1703: 的顺序错了，子块边界上就会出�?$10^{-2}$--$10^{-3}$ 量级的“接缝”，这个差�?
+1704: 会立刻暴露问题�?
+1708: \substep{Шаг 7. Большая сетка: только через \texttt{mpisubmit.pl} / 大网格：必须�?\texttt{mpisubmit.pl}}
+1714: �?Polus 上大网格不能在登录节点算，要交作业；课程只认 \texttt{mpisubmit.pl}
+1737: 要讲清三件事：\texttt{-p P} �?MPI 进程数；\texttt{-t 1} 表示每个进程只用一�?
+1738: OpenMP 线程（程序也正好打印 \texttt{threads=1}）；\emph{程序自己}的参数必须写�?
+1739: \texttt{--} 之后，否则会�?\texttt{mpisubmit.pl} 当成它自己的选项�?
+1740: 整套 16 个作业（80$\times$80�?00$\times$600�?00$\times$1200 以及三个串行基准�?
+1756:   “编出两个文件：串行基准�?MPI 版。”\\
+1759:   “单进程�?76 次迭代，$\delta=8{,}7\times10^{-9}$。”\\
+1772:   “在 Polus 上用 \texttt{mpisubmit.pl}�?400\times600$�?P=16$�?.6 秒而不�?21 秒。”\\
+1795: \textbf{2.} 不想写文件时�?\texttt{/dev/null}（Linux）或 \texttt{NUL}（Windows），程序两种都认。\;
+1797: \textbf{4.} 不给 VTK 路径时，默认会在当前目录�?\texttt{solution\_mpi.vtk}。\;
+1799: \textbf{6.} 迭代次数可能差几个（本机 476，Polus 470）——求和顺序与编译器不同所致，判据仍是 $\delta<10^{-8}$�?
+TOTAL_BAD_LINES=227 / 1810

@@ -1,0 +1,5 @@
+﻿xl:
+log:02:05:13
+pdf:02:04:51 474982
+texhasstep:0
+demo:6

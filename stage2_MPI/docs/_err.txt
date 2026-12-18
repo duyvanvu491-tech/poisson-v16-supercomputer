@@ -1,0 +1,9 @@
+﻿N=1639
+ERRCOUNT=3
+--- line 1441
+Missing character: There is no 顖?in font Times New Roman/OT:script=cyrl;languag ~ e=dflt;mapping=tex-text;! ~ ! Missing } inserted. ~ <inserted text>  ~                 } ~ l.165 \end{tcolorbox}
+--- line 1615
+Runaway argument? ~ {婢舵牕濮炴稉鈧仦?halo 閾忔氨缍夐弽绱忛敍灞剧槨濞喡ゅ嚡娴狅絼绗岄崶\ETC. ~ ! File ended while scanning use of \textbf . ~ <inserted text>  ~                 \par  ~ <*> ./topology_ru_zh.tex
+--- line 1625
+you'd better type `E' or `X' now and fix your file. ~  ~ ! Emergency stop. ~ <*> ./topology_ru_zh.tex ~                          ~ *** (job aborted, no legal \end found)
+TAIL:  633936 words of font info for 174 fonts, out of 8000000 for 9000 ~  1348 hyphenation exceptions out of 8191 ~  116i,9n,121p,545b,592s stack positions out of 10000i,1000n,20000p,200000b,200000s ~ No pages of output.

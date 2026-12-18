@@ -23,6 +23,13 @@
 - `stage3_MPI_OpenMP/` — MPI + OpenMP;
 - `stage4_MPI_CUDA/` — итоговая MPI + CUDA-версия, Makefile и отчёт `docs/report_ru.pdf`.
 
+Отчёты по этапам:
+
+- `stage1_OpenMP/otchet/etap1_openmp_ru.pdf`
+- `stage2_MPI/otchet/etap2_mpi_ru.pdf`
+- `stage3_MPI_OpenMP/docs/report_ru.pdf`
+- `stage4_MPI_CUDA/docs/report_ru.pdf` (итоговый отчёт по всем этапам)
+
 Сборка этапа 4 на Polus:
 
 ```bash

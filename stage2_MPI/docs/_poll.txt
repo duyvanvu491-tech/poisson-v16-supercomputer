@@ -1,0 +1,4 @@
+﻿proc17380: False
+xlprocs: 
+log: 02:04:17 146698
+ 61266 multiletter control sequences out of 15000+600000 ~  636239 words of font info for 226 fonts, out of 8000000 for 9000 ~  1348 hyphenation exceptions out of 8191 ~  116i,12n,121p,545b,1336s stack positions out of 10000i,1000n,20000p,200000b,200000s ~  ~ Output written on topology_ru_zh.pdf (20 pages).
