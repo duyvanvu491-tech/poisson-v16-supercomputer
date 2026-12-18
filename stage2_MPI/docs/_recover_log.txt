@@ -1,1 +1,0 @@
-﻿lines=1810 question=390 replacement=378 outLen=107571

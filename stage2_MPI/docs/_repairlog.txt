@@ -1,9 +1,0 @@
-ERR: 使用“1”个参数调用“Add”时发生异常:“数组维度超过了支持的范围。”
-所在位置 E:\研究生二年级\poisson_v16_etap2_MPI\docs\_repair.ps1:66 字符: 13
-+             [void]$list.Add(@{ Fill = $fill })
-+             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
-    + FullyQualifiedErrorId : OutOfMemoryException
- 
-
-在 <ScriptBlock>、E:\研究生二年级\poisson_v16_etap2_MPI\docs\_repair.ps1 中: 第 66 行

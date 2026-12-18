@@ -1,9 +1,0 @@
-﻿variant=16 mode=mpi M=80 N=80 procs=4 px=2 py=2 h1=3.535534e-02 h2=2.500000e-02 eps=1.250000e-03
-threads=1
-build_time=0.001425 solve_time=0.005097 iterations=461 residual=1.312121e-05 delta=9.227400e-09 restarts=0
-vtk=solution_mpi_80_p4.vtk
-
-=== vtk ===
-solution_mpi.vtk 364384 | solution_mpi_80_p4.vtk 364384 | solution_seq_80.vtk 364384
-lines seq=22978 mpi=22978
-maxdiff=6.400000E-008
