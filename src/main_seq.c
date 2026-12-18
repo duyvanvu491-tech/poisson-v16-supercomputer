@@ -14,7 +14,7 @@ int main(int argc, char **argv) {
     const char *vtk = "solution_seq.vtk";
     Grid *g;
     CgStats st;
-    double t_build, t0, t_fin;
+    double t_build, t0;
 
     if (argc >= 3) {
         M = atoi(argv[1]);
@@ -55,8 +55,6 @@ int main(int argc, char **argv) {
            t_build, st.solve_time, st.iterations, st.residual_norm, st.last_delta, st.restarts);
     printf("vtk=%s\n", vtk);
 
-    t_fin = timing_wtime();
     grid_destroy(g);
-    printf("finalize_time=%.6f\n", timing_wtime() - t_fin);
     return 0;
 }
