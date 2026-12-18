@@ -1,69 +1,83 @@
 #include "operator.h"
 
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 
-#ifdef _OPENMP
-#include <omp.h>
-#endif
 void apply_A(const Grid *g, const double *w, double *Aw) {
-    int i, j;
-    const double a1 = 1.0 / (g->h1 * g->h1);
-    const double a2 = 1.0 / (g->h2 * g->h2);
+    const double inv_h1_2 = 1.0 / (g->h1 * g->h1);
+    const double inv_h2_2 = 1.0 / (g->h2 * g->h2);
+    int j;
 
+    memset(Aw, 0, (size_t)g->n_nodes * sizeof(double));
+
+    /* One row of the grid is contiguous, therefore the loop is parallel over j. */
 #ifdef _OPENMP
-#pragma omp parallel for collapse(2) schedule(static)
+#pragma omp parallel for default(none) shared(g, w, Aw, inv_h1_2, inv_h2_2) \
+    schedule(static)
 #endif
-    for (j = 1; j < g->N; j++) {
-        for (i = 1; i < g->M; i++) {
-            int k = GRID_IDX(g, i, j);
-            double wx = (2.0 * w[k] - w[GRID_IDX(g, i - 1, j)] - w[GRID_IDX(g, i + 1, j)]) * a1;
-            double wy = (2.0 * w[k] - w[GRID_IDX(g, i, j - 1)] - w[GRID_IDX(g, i, j + 1)]) * a2;
-            Aw[k] = -(wx + wy) + g->Q[k] * w[k];
+    for (j = 1; j < g->N; ++j) {
+        int i;
+        for (i = 1; i < g->M; ++i) {
+            const int id = GRID_IDX(g, i, j);
+            const double lap =
+                (2.0 * w[id] - w[GRID_IDX(g, i - 1, j)] - w[GRID_IDX(g, i + 1, j)]) * inv_h1_2 +
+                (2.0 * w[id] - w[GRID_IDX(g, i, j - 1)] - w[GRID_IDX(g, i, j + 1)]) * inv_h2_2;
+
+            Aw[id] = -lap + g->Q[id] * w[id];
         }
     }
 }
 
 void build_rhs(const Grid *g, double *B) {
-    int i, j;
+    int j;
+
+    memset(B, 0, (size_t)g->n_nodes * sizeof(double));
 
 #ifdef _OPENMP
-#pragma omp parallel for collapse(2) schedule(static)
+#pragma omp parallel for default(none) shared(g, B) schedule(static)
 #endif
-    for (j = 1; j < g->N; j++) {
-        for (i = 1; i < g->M; i++) {
-            int k = GRID_IDX(g, i, j);
-            B[k] = g->F[k] + g->Q[k] * g->v0[k];
+    for (j = 1; j < g->N; ++j) {
+        int i;
+        for (i = 1; i < g->M; ++i) {
+            const int id = GRID_IDX(g, i, j);
+            B[id] = g->F[id] + g->Q[id] * g->v0[id];
         }
     }
 }
+
 void apply_D_inv(const Grid *g, const double *r, double *z) {
-    int i, j;
+    int j;
 
 #ifdef _OPENMP
-#pragma omp parallel for collapse(2) schedule(static)
+#pragma omp parallel for default(none) shared(g, r, z) schedule(static)
 #endif
-    for (j = 1; j < g->N; j++) {
-        for (i = 1; i < g->M; i++) {
-            int k = GRID_IDX(g, i, j);
-            z[k] = r[k] / g->diag[k];
+    for (j = 1; j < g->N; ++j) {
+        int i;
+        for (i = 1; i < g->M; ++i) {
+            const int id = GRID_IDX(g, i, j);
+            z[id] = r[id] / g->diag[id];
         }
     }
 }
 
 double dot_E(const Grid *g, const double *u, const double *v) {
-    int i, j;
-    double s = 0.0;
+    double sum = 0.0;
+    int j;
 
 #ifdef _OPENMP
-#pragma omp parallel for collapse(2) reduction(+ : s) schedule(static)
+#pragma omp parallel for default(none) shared(g, u, v) reduction(+ : sum) \
+    schedule(static)
 #endif
-    for (j = 1; j < g->N; j++) {
-        for (i = 1; i < g->M; i++) {
-            int k = GRID_IDX(g, i, j);
-            s += u[k] * v[k];
+    for (j = 1; j < g->N; ++j) {
+        int i;
+        for (i = 1; i < g->M; ++i) {
+            const int id = GRID_IDX(g, i, j);
+            sum += u[id] * v[id];
         }
     }
-    return g->h1 * g->h2 * s;
+
+    return g->h1 * g->h2 * sum;
 }
 
 double norm_E(const Grid *g, const double *u) {

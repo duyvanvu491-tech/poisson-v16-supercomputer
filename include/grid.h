@@ -1,16 +1,16 @@
 #ifndef GRID_H
 #define GRID_H
 
+/* Global (whole rectangle) grid used by the sequential reference solver. */
 typedef struct {
     int M;
     int N;
-    int Mi;
-    int Nj;
+    int Mi; /* M + 1 */
+    int Nj; /* N + 1 */
     int n_nodes;
 
     double A1, B1, A2, B2;
-    double h1, h2, h;
-    double eps;
+    double h1, h2, h, eps;
     double inv_eps2;
 
     double *Q;

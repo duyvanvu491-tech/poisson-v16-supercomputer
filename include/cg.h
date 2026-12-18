@@ -5,12 +5,12 @@
 
 typedef struct {
     int iterations;
-    int restarts;
     double residual_norm;
     double solve_time;
     double last_delta;
 } CgStats;
 
+/* Sequential PCG with a diagonal preconditioner (reference solution). */
 int pcg_solve(Grid *g, double tol, int max_iter, CgStats *stats);
 
 #endif

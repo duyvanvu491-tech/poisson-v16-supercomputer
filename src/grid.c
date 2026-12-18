@@ -8,6 +8,7 @@
 
 Grid *grid_create(int M, int N) {
     Grid *g = (Grid *)calloc(1, sizeof(Grid));
+
     if (!g) {
         return NULL;
     }
@@ -25,11 +26,12 @@ Grid *grid_create(int M, int N) {
 
     g->h1 = (g->B1 - g->A1) / (double)M;
     g->h2 = (g->B2 - g->A2) / (double)N;
-    if (g->h1 > g->h2) {
-        g->h = g->h1;
-    } else {
-        g->h = g->h2;
-    }
+    g->h = (g->h1 > g->h2) ? g->h1 : g->h2;
+    /*
+     * Assignment, variant 16: the fictitious-domain parameter is
+     * epsilon = h^2, where h = max(h1, h2).  Stage 1 and stage 2 use
+     * the same definition; this file must stay consistent with them.
+     */
     g->eps = g->h * g->h;
     g->inv_eps2 = 1.0 / (g->eps * g->eps);
 
@@ -85,6 +87,7 @@ void grid_set_boundary_values(Grid *g) {
         }
     }
 }
+
 void grid_build_coefficients(Grid *g) {
     const double inv_h1_2 = 1.0 / (g->h1 * g->h1);
     const double inv_h2_2 = 1.0 / (g->h2 * g->h2);

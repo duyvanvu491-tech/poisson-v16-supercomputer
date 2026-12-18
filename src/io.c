@@ -15,9 +15,7 @@ int write_solution_vtk(const Grid *g, const char *path) {
 
     for (j = 0; j <= g->N; ++j) {
         for (i = 0; i <= g->M; ++i) {
-            const double x = grid_x(g, i);
-            const double y = grid_y(g, j);
-            if (in_domain(x, y)) {
+            if (in_domain(grid_x(g, i), grid_y(g, j))) {
                 npoints++;
             }
         }
@@ -55,34 +53,9 @@ int write_solution_vtk(const Grid *g, const char *path) {
 
     for (j = 0; j <= g->N; ++j) {
         for (i = 0; i <= g->M; ++i) {
-            const double x = grid_x(g, i);
-            const double y = grid_y(g, j);
-            if (in_domain(x, y)) {
+            if (in_domain(grid_x(g, i), grid_y(g, j))) {
                 fprintf(fp, "%.8e\n", g->w[GRID_IDX(g, i, j)]);
             }
-        }
-    }
-
-    fclose(fp);
-    return 0;
-}
-
-int write_solution_csv(const Grid *g, const char *path) {
-    FILE *fp = fopen(path, "w");
-    int i;
-    int j;
-
-    if (!fp) {
-        return -1;
-    }
-
-    fprintf(fp, "x,y,u,in_domain\n");
-    for (j = 0; j <= g->N; ++j) {
-        for (i = 0; i <= g->M; ++i) {
-            const double x = grid_x(g, i);
-            const double y = grid_y(g, j);
-            fprintf(fp, "%.8e,%.8e,%.8e,%d\n",
-                    x, y, g->w[GRID_IDX(g, i, j)], in_domain(x, y));
         }
     }
 

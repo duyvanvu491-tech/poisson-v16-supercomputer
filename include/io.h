@@ -3,7 +3,7 @@
 
 #include "grid.h"
 
+/* Legacy ASCII VTK: only the nodes that belong to D are written. */
 int write_solution_vtk(const Grid *g, const char *path);
-int write_solution_csv(const Grid *g, const char *path);
 
 #endif

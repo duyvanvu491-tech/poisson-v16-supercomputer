@@ -14,6 +14,7 @@ double timing_wtime(void) {
 #ifdef _WIN32
     static LARGE_INTEGER freq = {0};
     LARGE_INTEGER counter;
+
     if (freq.QuadPart == 0) {
         QueryPerformanceFrequency(&freq);
     }
