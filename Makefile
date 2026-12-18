@@ -1,84 +1,81 @@
 # ---------------------------------------------------------------------------
-# Variant 16 -- Poisson equation, MPI + OpenMP (task 3)
+# Variant 16 -- Poisson equation, task 4: MPI + CUDA
 #
-#   make            build bin/poisson_seq and bin/poisson_hybrid
-#   make seq        sequential reference solver (one core, no OpenMP)
-#   make hybrid     MPI + OpenMP solver
-#   make dbg        debug builds (-O0 -g, extra checks)
-#   make bench      pure-compute OpenMP scaling benchmark (section 5.5 of the
-#                   report: shows that the hardware itself scales)
+#   make                   build poisson_seq, poisson_hybrid, poisson_cuda
+#   make seq               sequential reference
+#   make hybrid            MPI + OpenMP (task 3)
+#   make cuda              MPI + CUDA
 #   make clean
 #
-# The hybrid binary is the only one that needs MPI; the sequential reference
-# builds without it.  On Windows the MSYS2 gcc already sees the MS-MPI headers
-# and libraries (ucrt64/include/mpi.h, ucrt64/lib/libmsmpi.dll.a), so gcc is
-# called directly: the exported mpicc.exe wrapper picks its flags differently
-# depending on the shell make spawns and then aborts the link with
-#   "input file 'bin/poisson_hybrid.exe' is the same as output file".
-# On Linux/cluster builds MPICC=mpicc is used (installed by the module).
+# The CUDA build uses exactly the variables required by the assignment:
+#   ARCH=sm_<N>     GPU architecture (default sm_60 for Tesla P100)
+#   HOST_COMP=mpicc host compiler wrapper used by nvcc
 # ---------------------------------------------------------------------------
-SEQ_CC  ?= gcc
-CFLAGS  ?= -O3 -Wall -Wextra -std=c11
-DBGFLAGS = -O0 -g -std=c11 -Wall -Wextra
-OMPFLAGS = -fopenmp
-INCLUDES = -Iinclude
-LIBS     = -lm
+SEQ_CC   ?= gcc
+CFLAGS   ?= -O3 -Wall -Wextra -std=c11
+OMPFLAGS  = -fopenmp
+INCLUDES  = -Iinclude
+LIBS      = -lm
 
-# Geometry, grid and the sequential PCG: shared by both programs.
+ARCH      ?= sm_60
+HOST_COMP ?= mpicc
+NVCC      ?= nvcc
+NVFLAGS   = -O3 -std=c++14 -arch=$(ARCH) -ccbin $(HOST_COMP) $(INCLUDES)
+CUDA_LIB  ?= $(dir $(shell command -v $(NVCC)))../lib64
+
 COMMON_SRC = src/geometry.c src/grid.c src/operator.c src/cg.c src/io.c src/timing.c
-# Decomposition, halo exchange and the parallel PCG.
 MPI_SRC    = src/decompose.c src/hybrid_solver.c
+SEQ_SRC    = $(COMMON_SRC) src/main_seq.c
+HYBRID_SRC = $(COMMON_SRC) $(MPI_SRC) src/main_hybrid.c
+CUDA_C_SRC = $(COMMON_SRC) $(MPI_SRC)
+CUDA_CU_SRC = src/main_cuda.cu src/cuda_solver.cu
 
-# Source lists of the two programs.  Each program is compiled and linked in one
-# step, on a single recipe line, so no shell has to join a continuation line.
-SEQ_OBJS    = $(COMMON_SRC) src/main_seq.c
-HYBRID_OBJS = $(COMMON_SRC) $(MPI_SRC) src/main_hybrid.c
-
-# gcc/mpicc on Windows append .exe automatically, so the names must carry it;
-# otherwise make never matches the artifact and recompiles on every invocation.
 ifeq ($(OS),Windows_NT)
 EXE     = .exe
 MPICC   ?= $(SEQ_CC)
 MPILIBS  = -lmsmpi
 else
-EXE     =
+EXE      =
 MPICC   ?= mpicc
 MPILIBS  =
 endif
 
+CUDA_C_OBJS  = $(patsubst src/%.c,build/cuda/%.o,$(CUDA_C_SRC))
+CUDA_CU_OBJS = $(patsubst src/%.cu,build/cuda/%.o,$(CUDA_CU_SRC))
+CUDA_OBJS    = $(CUDA_C_OBJS) $(CUDA_CU_OBJS)
+
 SEQ_BIN    = bin/poisson_seq$(EXE)
 HYBRID_BIN = bin/poisson_hybrid$(EXE)
-SEQ_DBG    = bin/poisson_seq_dbg$(EXE)
-HYBRID_DBG = bin/poisson_hybrid_dbg$(EXE)
-OMP_BENCH  = bin/omp_scaling_bench$(EXE)
+CUDA_BIN   = bin/poisson_cuda$(EXE)
 
-.PHONY: all clean seq hybrid dbg bench
+.PHONY: all clean seq hybrid cuda
 
-all: seq hybrid
+all: seq hybrid cuda
 
 seq: $(SEQ_BIN)
 hybrid: $(HYBRID_BIN)
-dbg: $(SEQ_DBG) $(HYBRID_DBG)
-bench: $(OMP_BENCH)
+cuda: $(CUDA_BIN)
 
 bin:
 	mkdir -p bin
 
-$(SEQ_BIN): $(SEQ_OBJS) | bin
-	$(SEQ_CC) $(CFLAGS) $(INCLUDES) $(SEQ_OBJS) -o $@ $(LIBS)
+$(SEQ_BIN): $(SEQ_SRC) | bin
+	$(SEQ_CC) $(CFLAGS) $(INCLUDES) $(SEQ_SRC) -o $@ $(LIBS)
 
-$(HYBRID_BIN): $(HYBRID_OBJS) | bin
-	$(MPICC) $(CFLAGS) $(OMPFLAGS) $(INCLUDES) $(HYBRID_OBJS) -o $@ $(MPILIBS) $(LIBS)
+$(HYBRID_BIN): $(HYBRID_SRC) | bin
+	$(MPICC) $(CFLAGS) $(OMPFLAGS) $(INCLUDES) $(HYBRID_SRC) -o $@ $(MPILIBS) $(LIBS)
 
-$(SEQ_DBG): $(SEQ_OBJS) | bin
-	$(SEQ_CC) $(DBGFLAGS) $(INCLUDES) $(SEQ_OBJS) -o $@ $(LIBS)
+build/cuda:
+	mkdir -p build/cuda
 
-$(HYBRID_DBG): $(HYBRID_OBJS) | bin
-	$(MPICC) $(DBGFLAGS) $(OMPFLAGS) $(INCLUDES) $(HYBRID_OBJS) -o $@ $(MPILIBS) $(LIBS)
+build/cuda/%.o: src/%.c | build/cuda
+	$(HOST_COMP) $(CFLAGS) $(INCLUDES) -c $< -o $@
 
-# Pure-compute OpenMP scaling micro-benchmark of section 5.5 of the report.
-$(OMP_BENCH): scripts/omp_scaling_bench.c | bin
-	$(SEQ_CC) $(CFLAGS) $(OMPFLAGS) scripts/omp_scaling_bench.c -o $@ $(LIBS)
+build/cuda/%.o: src/%.cu | build/cuda
+	$(NVCC) $(NVFLAGS) -c $< -o $@
+
+$(CUDA_BIN): $(CUDA_OBJS) | bin
+	$(HOST_COMP) $(CFLAGS) -o $@ $(CUDA_OBJS) -L$(CUDA_LIB) -lcudart $(MPILIBS) $(LIBS)
 
 clean:
-	rm -rf bin
+	rm -rf bin build

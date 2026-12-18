@@ -38,7 +38,6 @@ int main(int argc, char **argv) {
     double t_build;
     double t_total;
     double t0;
-    double t_fin;
 
     /*
      * Only the master thread ever calls MPI (the halo exchange and the two
@@ -164,12 +163,8 @@ int main(int argc, char **argv) {
         printf("vtk=%s\n", vtk);
     }
 
-    t_fin = timing_wtime();
     mpi_grid_destroy(&mg);
     grid_destroy(global);
-    if (rank == 0) {
-        printf("finalize_time=%.6f\n", timing_wtime() - t_fin);
-    }
 
     MPI_Finalize();
     return status;
